@@ -95,6 +95,74 @@ impl GenerateParams {
     }
 }
 
+/// A `POST /generate/upload-cover` request: transforms an external audio URL (e.g. an
+/// Imaginarium Audio Forge composition) into a new Suno V5/V5_5 studio cover while preserving
+/// melody/groove/structure according to `audioWeight` (`0.0..=1.0`).
+#[derive(Debug, Clone, Default)]
+pub struct UploadCoverParams {
+    pub upload_url: String,
+    pub custom_mode: bool,
+    pub instrumental: bool,
+    pub model: String,
+    pub style: Option<String>,
+    pub title: Option<String>,
+    pub prompt: Option<String>,
+    pub negative_tags: Option<String>,
+    pub audio_weight: Option<f64>,
+    pub style_weight: Option<f64>,
+    pub weirdness: Option<f64>,
+    pub vocal_gender: Option<String>,
+    pub callback_url: Option<String>,
+}
+
+impl UploadCoverParams {
+    pub fn body(&self) -> Value {
+        let mut b = Map::new();
+        b.insert("uploadUrl".into(), json!(self.upload_url.trim()));
+        b.insert("customMode".into(), json!(self.custom_mode));
+        b.insert("instrumental".into(), json!(self.instrumental));
+        b.insert("model".into(), json!(self.model));
+        b.insert(
+            "callBackUrl".into(),
+            json!(self
+                .callback_url
+                .clone()
+                .unwrap_or_else(|| NULL_CALLBACK_URL.to_string())),
+        );
+        if let Some(s) = nonempty(&self.style) {
+            b.insert("style".into(), json!(s));
+        }
+        b.insert(
+            "title".into(),
+            json!(self.title.clone().unwrap_or_default()),
+        );
+        if let Some(p) = nonempty(&self.prompt) {
+            b.insert("prompt".into(), json!(p));
+        }
+        if let Some(n) = nonempty(&self.negative_tags) {
+            b.insert("negativeTags".into(), json!(n));
+        }
+        if let Some(w) = self.audio_weight {
+            b.insert("audioWeight".into(), json!(round2(w.clamp(0.0, 1.0))));
+        }
+        if let Some(w) = self.style_weight {
+            b.insert("styleWeight".into(), json!(round2(w.clamp(0.0, 1.0))));
+        }
+        if let Some(w) = self.weirdness {
+            b.insert(
+                "weirdnessConstraint".into(),
+                json!(round2(w.clamp(0.0, 1.0))),
+            );
+        }
+        if !self.instrumental {
+            if let Some(g) = nonempty(&self.vocal_gender) {
+                b.insert("vocalGender".into(), json!(g.to_lowercase()));
+            }
+        }
+        Value::Object(b)
+    }
+}
+
 /// A `POST /generate/extend` request (hermes' exact body: audioId/taskId/
 /// model/callBackUrl/continueAt always; prompt/style/title when non-empty).
 #[derive(Debug, Clone, Default)]

@@ -188,8 +188,12 @@ fn the_agent_can_compose_end_to_end() {
         .iter()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 16);
-    assert!(names.contains(&"generate_song") && names.contains(&"check_credits"));
+    assert_eq!(names.len(), 17);
+    assert!(
+        names.contains(&"generate_song")
+            && names.contains(&"upload_cover")
+            && names.contains(&"check_credits")
+    );
 
     // the spend gate is free and first
     let credits = server.call("check_credits", json!({}));

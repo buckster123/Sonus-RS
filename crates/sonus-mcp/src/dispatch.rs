@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use sonus_core::{
     Config, Credits, ExtendParams, Library, PollOutcome, RecordInfo, SonusError, SunoClient,
-    TaskStatus,
+    TaskStatus, UploadCoverParams,
 };
 
 use crate::{args, tools};
@@ -118,6 +118,7 @@ async fn route(name: &str, args: &Value, state: &State) -> Result<Value, String>
     match name {
         "check_credits" => Ok(check_credits(state).await),
         "generate_song" => Ok(generate_song(args, state).await),
+        "upload_cover" => Ok(upload_cover(args, state).await),
         "check_status" => Ok(check_status(args, state).await),
         "check_status_until_done" => Ok(check_status_until_done(args, state).await),
         "download_track" => Ok(download_track(args, state).await),
@@ -185,6 +186,52 @@ async fn generate_song(args: &Value, state: &State) -> Value {
             "model": params.model,
             "instrumental": params.instrumental,
             "warnings": warnings,
+            "next": "check_status_until_done with this task_id, then download_track",
+        }),
+        Err(e) => err_payload(e.to_string()),
+    }
+}
+
+async fn upload_cover(args: &Value, state: &State) -> Value {
+    let client = match client(state) {
+        Ok(c) => c,
+        Err(e) => return e,
+    };
+    let Some(upload_url) = args::str_arg(args, "upload_url") else {
+        return err_payload("upload_url is required");
+    };
+    let Some(styles) = args::str_arg(args, "styles") else {
+        return err_payload("styles is required");
+    };
+    let lyrics = args::str_arg(args, "lyrics");
+    let instrumental = args
+        .get("instrumental")
+        .and_then(Value::as_bool)
+        .unwrap_or_else(|| lyrics.as_deref().map(str::trim).unwrap_or("").is_empty());
+    let pct_to_unit = |key: &str, default_pct: f64| -> f64 {
+        (args.get(key).and_then(Value::as_f64).unwrap_or(default_pct) / 100.0).clamp(0.0, 1.0)
+    };
+    let params = UploadCoverParams {
+        upload_url,
+        custom_mode: true,
+        instrumental,
+        model: args::str_arg(args, "model").unwrap_or_else(|| "V5_5".into()),
+        style: Some(styles),
+        title: args::str_arg(args, "title"),
+        prompt: lyrics,
+        negative_tags: args::str_arg(args, "exclude_styles"),
+        audio_weight: Some(pct_to_unit("audio_weight_pct", 42.0)),
+        style_weight: Some(pct_to_unit("style_pct", 65.0)),
+        weirdness: Some(pct_to_unit("weirdness_pct", 42.0)),
+        vocal_gender: args::str_arg(args, "vocal_gender"),
+        callback_url: args::str_arg(args, "callback_url"),
+    };
+    match client.upload_cover(&params).await {
+        Ok(task_id) => json!({
+            "task_id": task_id,
+            "model": params.model,
+            "audio_weight": params.audio_weight,
+            "instrumental": params.instrumental,
             "next": "check_status_until_done with this task_id, then download_track",
         }),
         Err(e) => err_payload(e.to_string()),
