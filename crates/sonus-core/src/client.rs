@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::config::Config;
 use crate::error::SonusError;
-use crate::types::{self, Credits, ExtendParams, GenerateParams, RecordInfo};
+use crate::types::{self, Credits, ExtendParams, GenerateParams, RecordInfo, UploadCoverParams};
 
 pub const INITIAL_POLL_INTERVAL: Duration = Duration::from_secs(5);
 pub const MAX_POLL_INTERVAL: Duration = Duration::from_secs(30);
@@ -98,6 +98,18 @@ impl SunoClient {
             .send_json(
                 self.http
                     .post(format!("{}/generate/extend", self.base))
+                    .json(&params.body()),
+            )
+            .await?;
+        types::parse_task_id(&v)
+    }
+
+    /// Cover/transform an uploaded audio URL (`POST /generate/upload-cover`). SPENDS CREDITS.
+    pub async fn upload_cover(&self, params: &UploadCoverParams) -> Result<String, SonusError> {
+        let (_, v) = self
+            .send_json(
+                self.http
+                    .post(format!("{}/generate/upload-cover", self.base))
                     .json(&params.body()),
             )
             .await?;

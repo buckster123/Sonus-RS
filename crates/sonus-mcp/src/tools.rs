@@ -111,6 +111,28 @@ pub fn all_tool_schemas() -> Vec<Value> {
             &["prompt"],
         ),
         tool(
+            "upload_cover",
+            "Cover/transform an existing audio URL (e.g. an Audio Forge composition) with Suno \
+             via POST /generate/upload-cover (SPENDS CREDITS — check_credits first). \
+             Use audio_weight_pct (0-100, e.g. 42) to balance fidelity to the reference audio vs \
+             creative studio production. Poll with check_status_until_done, then download_track.",
+            json!({
+                "upload_url": {"type": "string", "description": "Direct public HTTPS URL to the reference audio file (MP3/WAV, <= 8 min)"},
+                "styles": {"type": "string", "description": "Comma-separated style descriptors"},
+                "lyrics": {"type": "string", "description": "Optional lyrics with [Verse]/[Chorus] tags (omit for instrumental)"},
+                "exclude_styles": {"type": "string", "description": "Styles to avoid, comma-separated"},
+                "title": {"type": "string", "description": "Optional track title"},
+                "audio_weight_pct": {"type": "number", "description": "0-100 reference audio influence weight (default 42)"},
+                "style_pct": {"type": "number", "description": "0-100 style-adherence dial (default 65)"},
+                "weirdness_pct": {"type": "number", "description": "0-100 experimental dial (default 42)"},
+                "model": {"type": "string", "enum": ["V4", "V4_5", "V4_5PLUS", "V4_5ALL", "V5", "V5_5"], "description": "Default V5_5"},
+                "instrumental": {"type": "boolean", "description": "Omit to auto-detect from lyrics"},
+                "vocal_gender": {"type": "string", "enum": ["m", "f"], "description": "Only used on vocal songs"},
+                "callback_url": {"type": "string", "description": "Optional; poll-based server, leave unset"}
+            }),
+            &["upload_url", "styles"],
+        ),
+        tool(
             "check_credits",
             "Remaining sunoapi.org credits. FREE — always check before \
              spending on generate_song/extend_track.",
@@ -138,10 +160,11 @@ mod tests {
     #[test]
     fn the_full_hermes_surface_is_registered() {
         let tools = all_tool_schemas();
-        assert_eq!(tools.len(), 16, "7 core + 9 honest not-yets");
+        assert_eq!(tools.len(), 17, "8 core + 9 honest not-yets");
         let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
         for core in [
             "generate_song",
+            "upload_cover",
             "check_status",
             "check_status_until_done",
             "download_track",
